@@ -9,7 +9,7 @@ const animals = [
 
 // Крок 5. Виводить у консоль тварин певного виду та підраховує їх кількість
 function showAnimalsBySpecies(list, targetSpecies) {
-  console.log(`--- Тварини виду "${targetSpecies}" ---`);
+  console.log(`Тварини виду "${targetSpecies}"`);
   let count = 0;
 
   for (const animal of list) {
@@ -40,3 +40,4 @@ const ageInMonths = years => years * 12;
 showAnimalsBySpecies(animals, 'Котики');
 showAnimalsBySpecies(animals, 'Морські свинки');
 console.log('Перевірка ageInMonths(3):', ageInMonths(3));
+
