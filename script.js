@@ -1,13 +1,72 @@
-// Крок 3. Перевірка підключення скрипта
+// Перевірка підключення скрипта
 console.log('script.js підключено');
 
-// Крок 4. Масив даних тварин
+// Дані варіанта №12 (додано поля img та alt для рендеру карток)
 const animals = [
-  { name: 'Кіт породи манічкін', species: 'Котики', ageYears: 2 },
-  { name: 'Морська свинка Бубу', species: 'Морські свинки', ageYears: 1 }
+  {
+    name: 'Кіт породи манічкін',
+    species: 'Котики',
+    ageYears: 2,
+    img: 'assets/img/cat.jpg',
+    alt: 'Фото кота'
+  },
+  {
+    name: 'Морська свинка Бубу',
+    species: 'Морські свинки',
+    ageYears: 1,
+    img: 'assets/img/guinea-pig.jpg',
+    alt: 'Фото морської свинки Бубу'
+  }
 ];
 
-// Крок 5. Виводить у консоль тварин певного виду та підраховує їх кількість
+// Програмно видаляємо статичні картки-заглушки з HTML
+const staticCards = document.querySelectorAll('#pets-list .animal-card');
+for (const card of staticCards) {
+  card.remove();
+}
+
+// Вибираємо контейнер для списку тварин
+const listContainer = document.querySelector('#pets-list');
+
+// Функція рендеру: створює картки тварин у DOM на основі масиву
+function renderPets(pets) {
+  listContainer.innerHTML = '';
+
+  for (const pet of pets) {
+    // Створюємо елемент картки та вкладені елементи
+    const card = document.createElement('article');
+    card.classList.add('animal-card');
+
+    const title = document.createElement('h3');
+    title.textContent = pet.name;
+
+    const species = document.createElement('p');
+    species.classList.add('animal-species');
+    species.textContent = `Категорія: ${pet.species}`;
+
+    const image = document.createElement('img');
+    image.src = pet.img;
+
+    // Додаємо атрибути (img.alt, data-species) та умовний клас (young / adult)
+    image.alt = pet.alt;
+    card.dataset.species = pet.species;
+
+    if (pet.ageYears < 2) {
+      card.classList.add('young');
+    } else {
+      card.classList.add('adult');
+    }
+
+    // Додаємо елементи в картку, а картку — у контейнер
+    card.append(title, species, image);
+    listContainer.append(card);
+  }
+}
+
+// Викликаємо рендер для відображення списку на сторінці
+renderPets(animals);
+
+// Виводить у консоль тварин певного виду та підраховує їх кількість
 function showAnimalsBySpecies(list, targetSpecies) {
   console.log(`Тварини виду "${targetSpecies}"`);
   let count = 0;
@@ -24,7 +83,7 @@ function showAnimalsBySpecies(list, targetSpecies) {
   console.log(`Усього знайдено: ${count}`);
 }
 
-// Крок 6. Класифікує тварину за віком («молода» або «доросла»)
+// Класифікує тварину за віком («молода» або «доросла»)
 function classifyAge(ageYears) {
   if (ageYears < 2) {
     return 'молода';
@@ -33,7 +92,7 @@ function classifyAge(ageYears) {
   }
 }
 
-// Крок 7. Переводить вік тварини з років у місяці
+// Переводить вік тварини з років у місяці
 const ageInMonths = years => years * 12;
 
 // Виклик функцій для перевірки результатів у консолі
@@ -41,3 +100,6 @@ showAnimalsBySpecies(animals, 'Котики');
 showAnimalsBySpecies(animals, 'Морські свинки');
 console.log('Перевірка ageInMonths(3):', ageInMonths(3));
 
+// Оновлює лічильник загальної кількості тварин на сторінці
+const petsCount = document.querySelector('#pets-count');
+petsCount.textContent = `Усього тварин в каталозі: ${animals.length}`;
