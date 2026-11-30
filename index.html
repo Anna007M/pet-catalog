@@ -23,8 +23,29 @@
             <h2>Фільтри</h2>
             <form>
               <label for="animal-type">Вид тварин</label>
-              <input type="text" id="animal-type" name="animal-type">
+              <select id="animal-type" name="animal-type">
+                <option value="all">Усі види</option>
+                <option value="Котики">Котики</option>
+                <option value="Морські свинки">Морські свинки</option>
+              </select>
             </form>
+        </section>
+
+        <section id="add-pet">
+           <h2>Додати тварину</h2>
+           <form id="add-pet-form">
+           <label for="pet-name">Ім'я / назва:</label>
+             <input type="text" id="pet-name" name="name" required>
+             <label for="pet-species">Вид:</label>
+               <select id="pet-species" name="species" required>
+                 <option value="">Оберіть вид</option>
+                 <option value="Котики">Котики</option>
+                 <option value="Морські свинки">Морські свинки</option>
+               </select>
+             <label for="pet-age">Вік:</label>
+             <input type="number" id="pet-age" name="ageYears" min="0" required>
+             <button type="submit">Додати</button>
+          </form>
         </section>
 
         <section id="catalog">

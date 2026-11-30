@@ -103,3 +103,58 @@ console.log('Перевірка ageInMonths(3):', ageInMonths(3));
 // Оновлює лічильник загальної кількості тварин на сторінці
 const petsCount = document.querySelector('#pets-count');
 petsCount.textContent = `Усього тварин в каталозі: ${animals.length}`;
+
+// Обробка надсилання форми: додає нову тварину в масив, оновлює DOM та очищує форму
+const addPetForm = document.querySelector('#add-pet-form');
+
+addPetForm.addEventListener('submit', (event) => {
+
+event.preventDefault();
+
+const name = document.querySelector('#pet-name').value.trim();
+const species = document.querySelector('#pet-species').value;
+const ageYears = Number(document.querySelector('#pet-age').value);
+
+const newPet = {
+    name,
+    species,
+    ageYears,
+    img: species === 'Котики' ? 'assets/img/cat.jpg' : 'assets/img/guinea-pig.jpg',
+    alt: `Фото ${name}`
+  };
+
+  animals.push(newPet);
+
+  renderPets(animals);
+  petsCount.textContent = `Усього тварин в каталозі: ${animals.length}`;
+
+  addPetForm.reset();
+
+});
+
+// Додаткова валідація віку тварини (перевірка діапазону від 0 до 50 років)
+const ageInput = document.querySelector('#pet-age');
+
+ageInput.addEventListener('input', () => {
+  const age = Number(ageInput.value);
+
+  if (ageInput.value !== '' && (age < 0 || age > 50)) {
+    ageInput.setCustomValidity('Вік тварини має бути від 0 до 50 років');
+  } else {
+    ageInput.setCustomValidity('');
+  }
+});
+
+// Фільтрація списку тварин за обраним видом через подію change
+const speciesFilter = document.querySelector('#animal-type');
+
+speciesFilter.addEventListener('change', () => {
+  const selectedSpecies = speciesFilter.value;
+
+  const filteredPets = selectedSpecies === 'all'
+    ? animals
+    : animals.filter((pet) => pet.species === selectedSpecies);
+
+  renderPets(filteredPets);
+  petsCount.textContent = `Усього тварин в каталозі: ${filteredPets.length}`;
+});
