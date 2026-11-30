@@ -1,3 +1,5 @@
+const DOG_API_URL = 'https://dog.ceo/api/breeds/image/random';
+
 // Перевірка підключення скрипта
 console.log('script.js підключено');
 
@@ -158,3 +160,51 @@ speciesFilter.addEventListener('change', () => {
   renderPets(filteredPets);
   petsCount.textContent = `Усього тварин в каталозі: ${filteredPets.length}`;
 });
+
+const reloadBtn = document.querySelector('#reload-btn');
+const apiStatus = document.querySelector('#api-status');
+
+// Асинхронне завантаження випадкового фото собаки з публічного Dog CEO API (https://dog.ceo/api/breeds/image/random)
+async function loadDogFromApi() {
+
+  apiStatus.textContent = 'Завантаження...';
+  reloadBtn.disabled = true;
+
+  try {
+    const response = await fetch(DOG_API_URL);
+
+    if (!response.ok) {
+      throw new Error(`Помилка HTTP: статус ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log('Відповідь Dog CEO API:', data);
+
+    if (data.status !== 'success') {
+      throw new Error('API повернув помилковий статус');
+    }
+
+    const apiDog = {
+      name: 'Випадковий песик з API',
+      species: 'Собаки',
+      ageYears: 2,
+      img: data.message,
+      alt: 'Фото собаки з Dog CEO API'
+    };
+
+    animals.push(apiDog);
+    renderPets(animals);
+    petsCount.textContent = `Усього тварин в каталозі: ${animals.length}`;
+    apiStatus.textContent = '';
+  } catch (error) {
+    apiStatus.textContent = 'Не вдалося завантажити фото собаки. Перевірте з’єднання та спробуйте ще раз.';
+    console.error('Помилка запиту до API:', error);
+  } finally {
+    reloadBtn.disabled = false;
+  }
+  
+}
+
+reloadBtn.addEventListener('click', loadDogFromApi);
+
+loadDogFromApi();
