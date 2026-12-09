@@ -6,6 +6,7 @@
     <title>Каталог тварин</title>
     <link rel="stylesheet" href="css/style.css">
     <link rel="icon" href="data:,">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="script.js" defer></script> 
 </head>
 <body>
@@ -18,54 +19,52 @@
     </header>
 
     <div class="layout-wrapper">
-    <main>
+   <main id="app">
         <section id="filters">
             <h2>Фільтри</h2>
             <form>
-              <label for="animal-type">Вид тварин</label>
-              <select id="animal-type" name="animal-type">
+             <label for="animal-type">Вид тварин</label>
+              <select id="animal-type" name="animal-type" v-model="selectedSpecies">
                 <option value="all">Усі види</option>
                 <option value="Котики">Котики</option>
                 <option value="Морські свинки">Морські свинки</option>
+                <option value="Собаки">Собаки</option>
               </select>
             </form>
         </section>
 
         <section id="add-pet">
            <h2>Додати тварину</h2>
-           <form id="add-pet-form">
-           <label for="pet-name">Ім'я / назва:</label>
-             <input type="text" id="pet-name" name="name" required>
+           <form id="add-pet-form" @submit.prevent="addPet">
+             <label for="pet-name">Ім'я / назва:</label>
+             <input type="text" id="pet-name" name="name" v-model.trim="newPet.name" required>
              <label for="pet-species">Вид:</label>
-               <select id="pet-species" name="species" required>
-                 <option value="">Оберіть вид</option>
-                 <option value="Котики">Котики</option>
-                 <option value="Морські свинки">Морські свинки</option>
-               </select>
+             <select id="pet-species" name="species" v-model="newPet.species" required>
+               <option value="">Оберіть вид</option>
+               <option value="Котики">Котики</option>
+               <option value="Морські свинки">Морські свинки</option>
+             </select>
              <label for="pet-age">Вік:</label>
-             <input type="number" id="pet-age" name="ageYears" min="0" required>
+             <input type="number" id="pet-age" name="ageYears" min="0" max="50" v-model.number="newPet.ageYears" required>
              <button type="submit">Додати</button>
           </form>
         </section>
 
         <section id="catalog">
             <h2>Тварини</h2>
-            <p id="pets-count"></p>
-            <button type="button" id="reload-btn">Оновити</button>
-            <p id="api-status"></p>
+            <p id="pets-count">Усього тварин в каталозі: {{ filteredPets.length }}</p>
+            <button type="button" id="reload-btn" @click="loadDogFromApi" :disabled="isLoading">Оновити</button>
+            <p id="api-status">{{ apiStatus }}</p>
             <div id="pets-list" class="cards">
-                <article  id="cats" class="animal-card">
-                <span class="badge badge-medium">Середній</span>
-                <h3>Кіт породи манічкін</h3>
-                <p class="animal-species">Категорія: Котики</p>
-                <img src="assets/img/cat.jpg" alt="Фото кота">
-            </article>
-            <article id="guinea-pig" class="animal-card">
-                <span class="badge badge-small">Малий</span>
-                <h3>Морська свинка Бубу</h3>
-                <p class="animal-species">Категорія: Морські свинки</p>
-                <img src="assets/img/guinea-pig.jpg" alt="Фото морської свинки Бубу">
-            </article>
+              <pet-card
+                 v-for="pet in filteredPets"
+                 :key="pet.id"
+                 :name="pet.name"
+                 :species="pet.species"
+                 :age-years="pet.ageYears"
+                 :img="pet.img"
+                 :alt="pet.alt"
+              ></pet-card>
             </div>
         </section>
     </main>

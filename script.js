@@ -1,7 +1,136 @@
+// Обрано фреймворк Vue 3, оскільки він підключається одним CDN-скриптом без Babel та збірки й має зрозумілий декларативний синтаксис шаблонів.
 const DOG_API_URL = 'https://dog.ceo/api/breeds/image/random';
+
+const PetCard = {
+  props: ['name', 'species', 'ageYears', 'img', 'alt'],
+  data() {
+    return {
+      isFavorite: false
+    };
+  },
+  methods: {
+    toggleFavorite() {
+      this.isFavorite = !this.isFavorite;
+    }
+  },
+  template: `
+    <article
+      class="animal-card"
+      :class="[ageYears < 2 ? 'young' : 'adult', { favorite: isFavorite }]"
+      :data-species="species"
+      @click="toggleFavorite"
+      style="cursor: pointer;"
+    >
+      <h3>{{ name }} {{ isFavorite ? '★' : '☆' }}</h3>
+      <p class="animal-species">Категорія: {{ species }}</p>
+      <p>Вік: {{ ageYears }} р.</p>
+      <p v-if="isFavorite"><strong>★ В обраному</strong></p>
+      <img :src="img" :alt="alt">
+    </article>
+  `
+};
+
+Vue.createApp({
+  components: { PetCard },
+  data() {
+    return {
+      selectedSpecies: 'all',
+      apiStatus: '',
+      isLoading: false,
+      nextId: 3,
+      newPet: {
+        name: '',
+        species: '',
+        ageYears: ''
+      },
+      animals: [
+        {
+          id: 1,
+          name: 'Кіт породи манічкін',
+          species: 'Котики',
+          ageYears: 2,
+          img: 'assets/img/cat.jpg',
+          alt: 'Фото кота'
+        },
+        {
+          id: 2,
+          name: 'Морська свинка Бубу',
+          species: 'Морські свинки',
+          ageYears: 1,
+          img: 'assets/img/guinea-pig.jpg',
+          alt: 'Фото морської свинки Бубу'
+        }
+      ]
+    };
+  },
+  computed: {
+    filteredPets() {
+      if (this.selectedSpecies === 'all') {
+        return this.animals;
+      }
+      return this.animals.filter(pet => pet.species === this.selectedSpecies);
+    }
+  },
+  methods: {
+    addPet() {
+      this.animals.push({
+        id: this.nextId++,
+        name: this.newPet.name,
+        species: this.newPet.species,
+        ageYears: Number(this.newPet.ageYears),
+        img: this.newPet.species === 'Котики' ? 'assets/img/cat.jpg' : 'assets/img/guinea-pig.jpg',
+        alt: `Фото ${this.newPet.name}`
+      });
+      this.newPet = { name: '', species: '', ageYears: '' };
+    },
+    // Асинхронне завантаження випадкового фото собаки з Dog CEO API (https://dog.ceo/api/breeds/image/random)
+    async loadDogFromApi() {
+      this.apiStatus = 'Завантаження...';
+      this.isLoading = true;
+      try {
+        const response = await fetch(DOG_API_URL);
+        if (!response.ok) {
+          throw new Error(`Помилка HTTP: статус ${response.status}`);
+        }
+        const data = await response.json();
+        if (data.status !== 'success') {
+          throw new Error('API повернув помилковий статус');
+        }
+        const existingDog = this.animals.find(pet => pet.isFromApi);
+
+        if (existingDog) {
+          existingDog.img = data.message;
+        } else {
+          this.animals.push({
+            id: this.nextId++,
+            name: 'Випадковий песик з API',
+            species: 'Собаки',
+            ageYears: 2,
+            img: data.message,
+            alt: 'Фото собаки з Dog CEO API',
+            isFromApi: true
+          });
+        }
+        this.apiStatus = '';
+      } catch (error) {
+        this.apiStatus = 'Не вдалося завантажити фото собаки. Перевірте з’єднання та спробуйте ще раз.';
+        console.error('Помилка запиту до API:', error);
+      } finally {
+        this.isLoading = false;
+      }
+    }
+  },
+  mounted() {
+    this.loadDogFromApi();
+  }
+}).mount('#app');
 
 // Перевірка підключення скрипта
 console.log('script.js підключено');
+
+/*
+  Функцію ручного рендеру renderPets() та ручне оновлення DOM із практикумів 7–9
+  закоментовано, оскільки виведення списку та інтерактивність перенесено на Vue-компонент PetCard.
 
 // Дані варіанта №12 (додано поля img та alt для рендеру карток)
 const animals = [
@@ -208,3 +337,4 @@ async function loadDogFromApi() {
 reloadBtn.addEventListener('click', loadDogFromApi);
 
 loadDogFromApi();
+*/
