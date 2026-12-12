@@ -1,8 +1,171 @@
 // Обрано фреймворк Vue 3, оскільки він підключається одним CDN-скриптом без Babel та збірки й має зрозумілий декларативний синтаксис шаблонів.
 const DOG_API_URL = 'https://dog.ceo/api/breeds/image/random';
+const LS_STORAGE_KEY = 'petCatalog_pets';
+const DB_NAME = 'PetCatalogDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'pets';
+
+// Відкриває базу IndexedDB та створює об'єктне сховище з keyPath 'id' під час оновлення схеми
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) {
+      reject(new Error('IndexedDB не підтримується цим браузером.'));
+      return;
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+      }
+    };
+
+    request.onsuccess = (event) => {
+      resolve(event.target.result);
+    };
+
+    request.onerror = (event) => {
+      reject(event.target.error || new Error('Не вдалося відкрити базу IndexedDB.'));
+    };
+  });
+}
+
+// Додає новий запис у сховище IndexedDB через транзакцію readwrite
+async function addItem(item) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const request = store.put(item);
+
+    tx.oncomplete = () => {
+      db.close();
+      resolve(request.result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || new Error('Помилка додавання запису в IndexedDB.'));
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || new Error('Транзакцію додавання скасовано.'));
+    };
+  });
+}
+
+// Оновлює існуючий запис у сховищі IndexedDB через put у транзакції readwrite
+async function updateItem(item) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const request = store.put(item);
+
+    tx.oncomplete = () => {
+      db.close();
+      resolve(request.result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || new Error('Помилка оновлення запису в IndexedDB.'));
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || new Error('Транзакцію оновлення скасовано.'));
+    };
+  });
+}
+
+// Зчитує всі записи зі сховища IndexedDB через транзакцію readonly
+async function getAllItems() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const store = tx.objectStore(STORE_NAME);
+    const request = store.getAll();
+
+    request.onsuccess = () => {
+      db.close();
+      resolve(request.result || []);
+    };
+    request.onerror = () => {
+      db.close();
+      reject(request.error || new Error('Помилка читання записів з IndexedDB.'));
+    };
+  });
+}
+
+// Видаляє запис за ключем id зі сховища IndexedDB через транзакцію readwrite
+async function deleteItem(id) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    store.delete(id);
+
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || new Error('Помилка видалення запису з IndexedDB.'));
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error || new Error('Транзакцію видалення скасовано.'));
+    };
+  });
+}
+
+const MIGRATION_FLAG_KEY = 'petCatalog_migratedToIndexedDB';
+
+// Одноразово переносить дані з localStorage в IndexedDB, якщо сховище порожнє
+async function migrateFromLocalStorageIfNeeded() {
+  const alreadyMigrated = localStorage.getItem(MIGRATION_FLAG_KEY) === 'true';
+  if (alreadyMigrated) {
+    return;
+  }
+
+  const existingItems = await getAllItems();
+  const localItems = loadFromLocalStorage();
+
+  if (existingItems.length === 0 && Array.isArray(localItems) && localItems.length > 0) {
+    for (const pet of localItems) {
+      await addItem(pet);
+    }
+  }
+
+  localStorage.setItem(MIGRATION_FLAG_KEY, 'true');
+}
+
+function saveToLocalStorage(items) {
+  try {
+    localStorage.setItem(LS_STORAGE_KEY, JSON.stringify(items));
+  } catch (error) {
+    console.error('Помилка збереження у localStorage:', error);
+  }
+}
+
+function loadFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem(LS_STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (error) {
+    console.error('Помилка читання або розбору JSON з localStorage:', error);
+    return null;
+  }
+}
 
 const PetCard = {
-  props: ['name', 'species', 'ageYears', 'img', 'alt'],
+  props: ['id', 'name', 'species', 'ageYears', 'photoUrl', 'notes'],
+  emits: ['edit-pet', 'delete-pet'],
   data() {
     return {
       isFavorite: false
@@ -24,8 +187,13 @@ const PetCard = {
       <h3>{{ name }} {{ isFavorite ? '★' : '☆' }}</h3>
       <p class="animal-species">Категорія: {{ species }}</p>
       <p>Вік: {{ ageYears }} р.</p>
+      <p v-if="notes">Нотатки: {{ notes }}</p>
       <p v-if="isFavorite"><strong>★ В обраному</strong></p>
-      <img :src="img" :alt="alt">
+      <img :src="photoUrl" :alt="'Фото ' + name">
+      <div style="margin-top: 10px; display: flex; gap: 8px;">
+        <button type="button" @click.stop="$emit('edit-pet', id)">Редагувати нотатку</button>
+        <button type="button" @click.stop="$emit('delete-pet', id)">Видалити</button>
+      </div>
     </article>
   `
 };
@@ -36,12 +204,15 @@ Vue.createApp({
     return {
       selectedSpecies: 'all',
       apiStatus: '',
+      storageError: '',
       isLoading: false,
       nextId: 3,
       newPet: {
         name: '',
         species: '',
-        ageYears: ''
+        ageYears: '',
+        photoUrl: '',
+        notes: ''
       },
       animals: [
         {
@@ -49,16 +220,16 @@ Vue.createApp({
           name: 'Кіт породи манічкін',
           species: 'Котики',
           ageYears: 2,
-          img: 'assets/img/cat.jpg',
-          alt: 'Фото кота'
+          photoUrl: 'assets/img/cat.jpg',
+          notes: 'Спокійний домашній котик, любить теплі пледи'
         },
         {
           id: 2,
           name: 'Морська свинка Бубу',
           species: 'Морські свинки',
           ageYears: 1,
-          img: 'assets/img/guinea-pig.jpg',
-          alt: 'Фото морської свинки Бубу'
+          photoUrl: 'assets/img/guinea-pig.jpg',
+          notes: 'Полюбляє свіжу зелень і моркву'
         }
       ]
     };
@@ -72,17 +243,67 @@ Vue.createApp({
     }
   },
   methods: {
-    addPet() {
-      this.animals.push({
+    async refreshPets() {
+      const items = await getAllItems();
+      this.animals = items;
+      const maxId = items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
+      this.nextId = Math.max(maxId + 1, 3);
+    },
+
+    async addPet() {
+      const fallbackPhoto = this.newPet.species === 'Морські свинки'
+        ? 'assets/img/guinea-pig.jpg'
+        : 'assets/img/cat.jpg';
+
+      const newEntry = {
         id: this.nextId++,
         name: this.newPet.name,
         species: this.newPet.species,
         ageYears: Number(this.newPet.ageYears),
-        img: this.newPet.species === 'Котики' ? 'assets/img/cat.jpg' : 'assets/img/guinea-pig.jpg',
-        alt: `Фото ${this.newPet.name}`
-      });
-      this.newPet = { name: '', species: '', ageYears: '' };
+        photoUrl: this.newPet.photoUrl || fallbackPhoto,
+        notes: this.newPet.notes || ''
+      };
+
+      try {
+        this.storageError = '';
+        await addItem(newEntry);
+        await this.refreshPets();
+        this.newPet = { name: '', species: '', ageYears: '', photoUrl: '', notes: '' };
+      } catch (error) {
+        this.storageError = 'Не вдалося зберегти запис у локальну базу даних IndexedDB.';
+        console.error('Помилка addPet:', error);
+      }
     },
+
+    async editPetNotes(id) {
+      const pet = this.animals.find(item => item.id === id);
+      if (!pet) return;
+
+      const updatedNotes = prompt(`Редагувати нотатку для "${pet.name}":`, pet.notes || '');
+      if (updatedNotes !== null) {
+        try {
+          this.storageError = '';
+          const updatedPet = { ...pet, notes: updatedNotes.trim() };
+          await updateItem(updatedPet);
+          await this.refreshPets();
+        } catch (error) {
+          this.storageError = 'Не вдалося оновити нотатку в базі даних IndexedDB.';
+          console.error('Помилка editPetNotes:', error);
+        }
+      }
+    },
+
+    async deletePet(id) {
+      try {
+        this.storageError = '';
+        await deleteItem(id);
+        await this.refreshPets();
+      } catch (error) {
+        this.storageError = 'Не вдалося видалити запис із бази даних IndexedDB.';
+        console.error('Помилка deletePet:', error);
+      }
+    },
+
     // Асинхронне завантаження випадкового фото собаки з Dog CEO API (https://dog.ceo/api/breeds/image/random)
     async loadDogFromApi() {
       this.apiStatus = 'Завантаження...';
@@ -99,18 +320,20 @@ Vue.createApp({
         const existingDog = this.animals.find(pet => pet.isFromApi);
 
         if (existingDog) {
-          existingDog.img = data.message;
+          await updateItem({ ...existingDog, photoUrl: data.message });
         } else {
-          this.animals.push({
+          await addItem({
             id: this.nextId++,
             name: 'Випадковий песик з API',
             species: 'Собаки',
             ageYears: 2,
-            img: data.message,
-            alt: 'Фото собаки з Dog CEO API',
+            photoUrl: data.message,
+            notes: 'Завантажено з Dog CEO API',
             isFromApi: true
           });
         }
+
+        await this.refreshPets();
         this.apiStatus = '';
       } catch (error) {
         this.apiStatus = 'Не вдалося завантажити фото собаки. Перевірте з’єднання та спробуйте ще раз.';
@@ -120,8 +343,19 @@ Vue.createApp({
       }
     }
   },
-  mounted() {
-    this.loadDogFromApi();
+
+  async mounted() {
+    try {
+      this.storageError = '';
+      await openDB();
+      await migrateFromLocalStorageIfNeeded();
+      await this.refreshPets();
+    } catch (error) {
+      this.storageError = 'Локальна база даних IndexedDB недоступна у цьому режимі браузера. Дані тимчасово відображаються без збереження в IndexedDB.';
+      console.error('Помилка ініціалізації IndexedDB:', error);
+    }
+
+    await this.loadDogFromApi();
   }
 }).mount('#app');
 
