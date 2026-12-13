@@ -163,6 +163,37 @@ function loadFromLocalStorage() {
   }
 }
 
+// Таблиця маршрутів
+const routes = [
+  { path: '/', view: 'home' },
+  { path: '/pets/:id', view: 'detail' },
+  { path: '/species/:species', view: 'species' }
+];
+
+function matchRoute(path) {
+  const pathParts = path.split('/').filter(Boolean);
+
+  for (const route of routes) {
+    const routeParts = route.path.split('/').filter(Boolean);
+    if (routeParts.length !== pathParts.length) continue;
+
+    const params = {};
+    const isMatch = routeParts.every((part, i) => {
+      if (part.startsWith(':')) {
+        params[part.slice(1)] = decodeURIComponent(pathParts[i]);
+        return true;
+      }
+      return part === pathParts[i];
+    });
+
+    if (isMatch) {
+      return { view: route.view, params };
+    }
+  }
+
+  return null;
+}
+
 const PetCard = {
   props: ['id', 'name', 'species', 'ageYears', 'photoUrl', 'notes'],
   emits: ['edit-pet', 'delete-pet'],
@@ -190,7 +221,8 @@ const PetCard = {
       <p v-if="notes">Нотатки: {{ notes }}</p>
       <p v-if="isFavorite"><strong>★ В обраному</strong></p>
       <img :src="photoUrl" :alt="'Фото ' + name">
-      <div style="margin-top: 10px; display: flex; gap: 8px;">
+      <div style="margin-top: 10px; display: flex; gap: 8px; align-items: center;">
+        <a :href="'#/pets/' + id" data-link @click.stop>Детальніше</a>
         <button type="button" @click.stop="$emit('edit-pet', id)">Редагувати нотатку</button>
         <button type="button" @click.stop="$emit('delete-pet', id)">Видалити</button>
       </div>
@@ -210,6 +242,8 @@ Vue.createApp({
       animationFrameId: null,
       fishes: [],
       canvas: null,
+      currentView: 'home',
+      routeParams: {},
       ctx: null,
       nextId: 3,
       newPet: {
@@ -241,13 +275,59 @@ Vue.createApp({
   },
   computed: {
     filteredPets() {
-      if (this.selectedSpecies === 'all') {
+      const speciesFilter = this.currentView === 'species'
+        ? this.routeParams.species
+        : this.selectedSpecies;
+
+      if (!speciesFilter || speciesFilter === 'all') {
         return this.animals;
       }
-      return this.animals.filter(pet => pet.species === this.selectedSpecies);
+      return this.animals.filter(pet => pet.species === speciesFilter);
+    },
+    selectedPet() {
+      const id = Number(this.routeParams.id);
+      return this.animals.find(pet => Number(pet.id) === id) || null;
     }
   },
+
   methods: {
+
+    navigate(path) {
+      const targetHash = '#' + path;
+      if (location.hash === targetHash) {
+        this.updateRoute();
+      } else {
+        location.hash = targetHash;
+      }
+    },
+
+    handleLinkClick(event) {
+      const link = event.target.closest('a[data-link]');
+      if (!link) return;
+      event.preventDefault();
+      const href = link.getAttribute('href') || '#/';
+      const path = href.startsWith('#') ? href.slice(1) : href;
+      this.navigate(path);
+    },
+
+    updateRoute() {
+      const path = location.hash.slice(1) || '/';
+      const match = matchRoute(path);
+
+      if (match) {
+        this.currentView = match.view;
+        this.routeParams = match.params;
+        if (match.view === 'species') {
+          this.selectedSpecies = match.params.species;
+        } else if (match.view === 'home') {
+          this.selectedSpecies = 'all';
+        }
+      } else {
+        this.currentView = 'not-found';
+        this.routeParams = {};
+      }
+    },
+
     async refreshPets() {
       const items = await getAllItems();
       this.animals = items;
@@ -454,12 +534,17 @@ Vue.createApp({
     await this.loadDogFromApi();
     this.syncFishesWithCatalog();
     this.animateFishes();
+    this.updateRoute();
+    window.addEventListener('hashchange', this.updateRoute);
+    document.addEventListener('click', this.handleLinkClick);
   },
 
   // Коректно зупиняє цикл анімації перед розмонтуванням застосунку
   beforeUnmount() {
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
+      window.removeEventListener('hashchange', this.updateRoute);
+      document.removeEventListener('click', this.handleLinkClick);
       this.animationFrameId = null;
     }
   }

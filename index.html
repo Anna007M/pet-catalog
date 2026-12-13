@@ -12,15 +12,17 @@
 <body>
     <header>
         <h1>Каталог тварин</h1>
-        <nav>
-          <a href="#cats">Коти</a>
-          <a href="#guinea-pig">Морська свинка</a>
+        <nav id="spa-nav">
+            <a href="#/" data-link>Усі тварини</a>
+            <a href="#/species/Котики" data-link>Котики</a>
+            <a href="#/species/Морські свинки" data-link>Морські свинки</a>
+            <a href="#/species/Собаки" data-link>Собаки</a>
         </nav>
     </header>
 
     <div class="layout-wrapper">
    <main id="app">
-        <section id="filters">
+       <section id="filters" v-show="currentView === 'home' || currentView === 'species'">
             <h2>Фільтри</h2>
             <form>
              <label for="animal-type">Вид тварин</label>
@@ -33,7 +35,7 @@
             </form>
         </section>
 
-        <section id="add-pet">
+        <section id="add-pet" v-show="currentView === 'home' || currentView === 'species'">
            <h2>Додати тварину</h2>
            <form id="add-pet-form" @submit.prevent="addPet">
              <label for="pet-name">Ім'я / назва:</label>
@@ -60,18 +62,18 @@
           </form>
         </section>
 
-        <section id="aquarium">
+        <section id="aquarium" v-show="currentView === 'home' || currentView === 'species'">
             <h2>Анімація каталогу (акваріум)</h2>
             <p>Кількість рибок відповідає кількості тварин у каталозі: {{ animals.length }}</p>
             <canvas id="pets-canvas" width="520" height="180" style="border: 1px solid #8b6f47; border-radius: 8px; background: #e0f7fa;"></canvas>
             <div style="margin-top: 8px;">
-              <button type="button" @click="toggleAnimation">
-                {{ isAnimating ? 'Пауза' : 'Старт' }}
-              </button>
+                <button type="button" @click="toggleAnimation">
+                    {{ isAnimating ? 'Пауза' : 'Старт' }}
+                </button>
             </div>
         </section>
 
-        <section id="catalog">
+        <section id="catalog" v-show="currentView === 'home' || currentView === 'species'">
             <h2>Тварини</h2>
             <p id="pets-count">Усього тварин в каталозі: {{ filteredPets.length }}</p>
             <button type="button" id="reload-btn" @click="loadDogFromApi" :disabled="isLoading">Оновити</button>
@@ -92,7 +94,26 @@
               ></pet-card>
             </div>
         </section>
-    </main>
+        <section id="pet-detail" v-if="currentView === 'detail'">
+            <p><a href="#/" data-link>← Назад до каталогу</a></p>
+            <div v-if="selectedPet" class="animal-card">
+                <h2>{{ selectedPet.name }}</h2>
+                <p class="animal-species">Категорія: {{ selectedPet.species }}</p>
+                <p>Вік: {{ selectedPet.ageYears }} р.</p>
+                <p v-if="selectedPet.notes">Нотатки: {{ selectedPet.notes }}</p>
+                <img :src="selectedPet.photoUrl" :alt="'Фото ' + selectedPet.name" style="max-width: 360px;">
+            </div>
+            <div v-else>
+                <h2>Тварину не знайдено</h2>
+                <p>Запис із таким ID відсутній у каталозі.</p>
+            </div>
+        </section>
+          <section id="not-found" v-if="currentView === 'not-found'">
+            <h2>404 — Сторінку не знайдено</h2>
+            <p>Запитаний маршрут не існує.</p>
+            <p><a href="#/" data-link>Повернутися на головну</a></p>
+          </section>
+      </main>
 
     <aside>
         <h2>Деталі догляду</h2>
