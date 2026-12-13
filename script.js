@@ -337,18 +337,23 @@ Vue.createApp({
     },
 
     async addPet() {
-      const fallbackPhoto = this.newPet.species === 'Морські свинки'
-        ? 'assets/img/guinea-pig.jpg'
-        : 'assets/img/cat.jpg';
+    const fallbackPhoto = this.newPet.species === 'Морські свинки'
+      ? 'assets/img/guinea-pig.jpg'
+      : 'assets/img/cat.jpg';
 
-      const newEntry = {
-        id: this.nextId++,
-        name: this.newPet.name,
-        species: this.newPet.species,
-        ageYears: Number(this.newPet.ageYears),
-        photoUrl: this.newPet.photoUrl || fallbackPhoto,
-        notes: this.newPet.notes || ''
-      };
+    const rawPhotoUrl = (this.newPet.photoUrl || '').trim();
+    const isValidPhotoUrl =
+      /^https?:\/\/.+/i.test(rawPhotoUrl) || /^assets\/img\/.+/.test(rawPhotoUrl);
+    const safePhotoUrl = isValidPhotoUrl ? rawPhotoUrl : fallbackPhoto;
+
+    const newEntry = {
+      id: this.nextId++,
+      name: this.newPet.name,
+      species: this.newPet.species,
+      ageYears: Number(this.newPet.ageYears),
+      photoUrl: safePhotoUrl,
+      notes: this.newPet.notes || ''
+    };
 
       try {
         this.storageError = '';
