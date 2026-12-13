@@ -390,44 +390,29 @@ Vue.createApp({
       }
     },
 
-    // Асинхронне завантаження випадкового фото собаки з Dog CEO API (https://dog.ceo/api/breeds/image/random)
-    async loadDogFromApi()
-     {
-      this.apiStatus = 'Завантаження...';
-      this.isLoading = true;
-      try {
-        const response = await fetch(DOG_API_URL);
-        if (!response.ok) {
-          throw new Error(`Помилка HTTP: статус ${response.status}`);
-        }
-        const data = await response.json();
-        if (data.status !== 'success') {
-          throw new Error('API повернув помилковий статус');
-        }
-        const existingDog = this.animals.find(pet => pet.isFromApi);
-
-        if (existingDog) {
-          await updateItem({ ...existingDog, photoUrl: data.message });
-        } else {
-          await addItem({
-            id: this.nextId++,
-            name: 'Випадковий песик з API',
-            species: 'Собаки',
-            ageYears: 2,
-            photoUrl: data.message,
-            notes: 'Завантажено з Dog CEO API',
-            isFromApi: true
-          });
-        }
-
-        await this.refreshPets();
-        this.apiStatus = '';
-      } catch (error) {
-        this.apiStatus = 'Не вдалося завантажити фото собаки. Перевірте з’єднання та спробуйте ще раз.';
-        console.error('Помилка запиту до API:', error);
-      } finally {
-        this.isLoading = false;
-      }
+   // Асинхронне завантаження випадкової тварини з локального сервера (/api/pets/random)
+   async loadDogFromApi() {
+    try {
+    const response = await fetch('/api/pets/random');
+    if (!response.ok) {
+      throw new Error(`HTTP error: ${response.status}`);
+    }
+    const pet = await response.json();
+    const exists = this.animals.some((item) => item.name === pet.name);
+    if (!exists) {
+      this.animals.push({
+        id: Date.now(),
+        name: pet.name,
+        species: pet.species,
+        ageYears: pet.ageYears,
+        photoUrl: pet.photoUrl,
+        notes: pet.notes,
+        isFavorite: false
+      });
+    }
+    } catch (error) {
+    console.error('Помилка завантаження даних із локального сервера:', error);
+    }
     },
 
    // Синхронізує кількість рибок на Canvas із поточною кількістю записів у каталозі
