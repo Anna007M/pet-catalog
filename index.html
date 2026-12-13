@@ -60,6 +60,17 @@
           </form>
         </section>
 
+        <section id="aquarium">
+            <h2>Анімація каталогу (акваріум)</h2>
+            <p>Кількість рибок відповідає кількості тварин у каталозі: {{ animals.length }}</p>
+            <canvas id="pets-canvas" width="520" height="180" style="border: 1px solid #8b6f47; border-radius: 8px; background: #e0f7fa;"></canvas>
+            <div style="margin-top: 8px;">
+              <button type="button" @click="toggleAnimation">
+                {{ isAnimating ? 'Пауза' : 'Старт' }}
+              </button>
+            </div>
+        </section>
+
         <section id="catalog">
             <h2>Тварини</h2>
             <p id="pets-count">Усього тварин в каталозі: {{ filteredPets.length }}</p>

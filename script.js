@@ -206,6 +206,11 @@ Vue.createApp({
       apiStatus: '',
       storageError: '',
       isLoading: false,
+      isAnimating: true,
+      animationFrameId: null,
+      fishes: [],
+      canvas: null,
+      ctx: null,
       nextId: 3,
       newPet: {
         name: '',
@@ -248,6 +253,7 @@ Vue.createApp({
       this.animals = items;
       const maxId = items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
       this.nextId = Math.max(maxId + 1, 3);
+      this.syncFishesWithCatalog();
     },
 
     async addPet() {
@@ -305,7 +311,8 @@ Vue.createApp({
     },
 
     // Асинхронне завантаження випадкового фото собаки з Dog CEO API (https://dog.ceo/api/breeds/image/random)
-    async loadDogFromApi() {
+    async loadDogFromApi()
+     {
       this.apiStatus = 'Завантаження...';
       this.isLoading = true;
       try {
@@ -341,10 +348,99 @@ Vue.createApp({
       } finally {
         this.isLoading = false;
       }
+    },
+
+   // Синхронізує кількість рибок на Canvas із поточною кількістю записів у каталозі
+    syncFishesWithCatalog() {
+      const targetCount = this.animals.length;
+      const colors = ['#ff7043', '#ffa726', '#26a69a', '#42a5f5', '#ab47bc'];
+
+      while (this.fishes.length < targetCount) {
+        const index = this.fishes.length;
+        this.fishes.push({
+          x: Math.random() * (this.canvas ? this.canvas.width : 520),
+          baseY: 35 + ((index * 32) % 110),
+          amplitude: 12 + (index % 3) * 6,
+          frequency: 0.02 + (index % 4) * 0.005,
+          speed: 1.2 + (index % 3) * 0.4,
+          phase: index * 1.1,
+          color: colors[index % colors.length]
+        });
+      }
+
+      if (this.fishes.length > targetCount) {
+        this.fishes.length = targetCount;
+      }
+    },
+
+  // Малює одну рибку в локальній системі координат (тіло, хвіст, око)
+    drawFish(ctx, fish, y) {
+      ctx.save();
+      ctx.translate(fish.x, y);
+
+      // Хвіст
+      ctx.fillStyle = fish.color;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(-24, -8);
+      ctx.lineTo(-24, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Тіло
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 15, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Око
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(7, -2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111111';
+      ctx.beginPath();
+      ctx.arc(8, -2, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    },
+
+    // Запускає покадровий цикл анімації через requestAnimationFrame (очищення кадру та рух по синусоїді)
+    animateFishes() {
+      if (!this.ctx || !this.canvas || !this.isAnimating) {
+        return;
+      }
+
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+      for (const fish of this.fishes) {
+        fish.x += fish.speed;
+        if (fish.x > this.canvas.width + 25) {
+          fish.x = -25;
+        }
+        const y = fish.baseY + Math.sin(fish.x * fish.frequency + fish.phase) * fish.amplitude;
+        this.drawFish(this.ctx, fish, y);
+      }
+
+      this.animationFrameId = requestAnimationFrame(this.animateFishes);
+    },
+
+    // Перемикає стан анімації (Старт / Пауза) та зупиняє цикл через cancelAnimationFrame
+    toggleAnimation() {
+      this.isAnimating = !this.isAnimating;
+
+      if (this.isAnimating) {
+        this.animateFishes();
+      } else if (this.animationFrameId !== null) {
+        cancelAnimationFrame(this.animationFrameId);
+        this.animationFrameId = null;
+      }
     }
   },
 
   async mounted() {
+    this.canvas = document.querySelector('#pets-canvas');
+    this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
     try {
       this.storageError = '';
       await openDB();
@@ -356,6 +452,16 @@ Vue.createApp({
     }
 
     await this.loadDogFromApi();
+    this.syncFishesWithCatalog();
+    this.animateFishes();
+  },
+
+  // Коректно зупиняє цикл анімації перед розмонтуванням застосунку
+  beforeUnmount() {
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
   }
 }).mount('#app');
 
