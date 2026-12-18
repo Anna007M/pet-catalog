@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Каталог тварин</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" href="data:,">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <header>
+        <h1>Каталог тварин</h1>
+        <nav id="spa-nav">
+            <a href="#/" data-link>Усі тварини</a>
+            <a href="#/species/Котики" data-link>Котики</a>
+            <a href="#/species/Морські свинки" data-link>Морські свинки</a>
+            <a href="#/species/Собаки" data-link>Собаки</a>
+        </nav>
+    </header>
+
+    <div class="layout-wrapper">
+   <main id="app">
+       <section id="filters" v-show="currentView === 'home' || currentView === 'species'">
+            <h2>Фільтри</h2>
+            <form>
+             <label for="animal-type">Вид тварин</label>
+              <select id="animal-type" name="animal-type" v-model="selectedSpecies">
+                <option value="all">Усі види</option>
+                <option value="Котики">Котики</option>
+                <option value="Морські свинки">Морські свинки</option>
+                <option value="Собаки">Собаки</option>
+              </select>
+            </form>
+        </section>
+
+        <section id="add-pet" v-show="currentView === 'home' || currentView === 'species'">
+           <h2>Додати тварину</h2>
+           <form id="add-pet-form" @submit.prevent="addPet">
+             <label for="pet-name">Ім'я / назва:</label>
+             <input type="text" id="pet-name" name="name" v-model.trim="newPet.name" required>
+
+             <label for="pet-species">Вид:</label>
+             <select id="pet-species" name="species" v-model="newPet.species" required>
+               <option value="">Оберіть вид</option>
+               <option value="Котики">Котики</option>
+               <option value="Морські свинки">Морські свинки</option>
+               <option value="Собаки">Собаки</option>
+             </select>
+
+             <label for="pet-age">Вік:</label>
+             <input type="number" id="pet-age" name="ageYears" min="0" max="50" v-model.number="newPet.ageYears" required>
+
+             <label for="pet-photo">URL фото:</label>
+             <input type="text" id="pet-photo" name="photoUrl" v-model.trim="newPet.photoUrl" placeholder="https://... або assets/img/cat.jpg">
+
+             <label for="pet-notes">Нотатки:</label>
+             <input type="text" id="pet-notes" name="notes" v-model.trim="newPet.notes" placeholder="Особливості догляду...">
+
+             <button type="submit">Додати</button>
+          </form>
+        </section>
+
+        <section id="aquarium" v-show="currentView === 'home' || currentView === 'species'">
+            <h2>Анімація каталогу (акваріум)</h2>
+            <p>Кількість рибок відповідає кількості тварин у каталозі: {{ animals.length }}</p>
+            <canvas id="pets-canvas" width="520" height="180" style="border: 1px solid #8b6f47; border-radius: 8px; background: #e0f7fa;"></canvas>
+            <div style="margin-top: 8px;">
+                <button type="button" @click="toggleAnimation">
+                    {{ isAnimating ? 'Пауза' : 'Старт' }}
+                </button>
+            </div>
+        </section>
+
+        <section id="catalog" v-show="currentView === 'home' || currentView === 'species'">
+            <h2>Тварини</h2>
+            <p id="pets-count">Усього тварин в каталозі: {{ filteredPets.length }}</p>
+            <button type="button" id="reload-btn" @click="loadDogFromApi" :disabled="isLoading">Оновити</button>
+            <p id="api-status">{{ apiStatus }}</p>
+            <p id="storage-error" v-if="storageError">{{ storageError }}</p>
+            <div id="pets-list" class="cards">
+              <pet-card
+                 v-for="pet in filteredPets"
+                 :key="pet.id"
+                 :id="pet.id"
+                 :name="pet.name"
+                 :species="pet.species"
+                 :age-years="pet.ageYears"
+                 :photo-url="pet.photoUrl"
+                 :notes="pet.notes"
+                 @edit-pet="editPetNotes"
+                 @delete-pet="deletePet"
+              ></pet-card>
+            </div>
+        </section>
+        <section id="pet-detail" v-if="currentView === 'detail'">
+            <p><a href="#/" data-link>← Назад до каталогу</a></p>
+            <div v-if="selectedPet" class="animal-card">
+                <h2>{{ selectedPet.name }}</h2>
+                <p class="animal-species">Категорія: {{ selectedPet.species }}</p>
+                <p>Вік: {{ selectedPet.ageYears }} р.</p>
+                <p v-if="selectedPet.notes">Нотатки: {{ selectedPet.notes }}</p>
+                <img :src="selectedPet.photoUrl" :alt="'Фото ' + selectedPet.name" style="max-width: 360px;">
+            </div>
+            <div v-else>
+                <h2>Тварину не знайдено</h2>
+                <p>Запис із таким ID відсутній у каталозі.</p>
+            </div>
+        </section>
+          <section id="not-found" v-if="currentView === 'not-found'">
+            <h2>404 — Сторінку не знайдено</h2>
+            <p>Запитаний маршрут не існує.</p>
+            <p><a href="#/" data-link>Повернутися на головну</a></p>
+          </section>
+      </main>
+
+    <aside>
+        <h2>Деталі догляду</h2>
+        <p>Тут буде детальна інформація про утримання та догляд за обраною твариною.</p>
+    </aside>
+    </div>
+
+    <footer>
+        <p>Авторство: Мудрова Анна, група ІП-51</p>
+        <p>Практична робота, 2026 рік</p>
+    </footer>
+</body>
+</html>
