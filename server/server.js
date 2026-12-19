@@ -52,9 +52,9 @@ const pets = [
 // Заголовки безпеки (CORS Access-Control-Allow-Origin: * не додається, бо клієнт і API на одному origin)
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader(
+ res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' https://unpkg.com 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self';"
+    "default-src 'self'; script-src 'self' https://unpkg.com 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https:; connect-src 'self';"
   );
   next();
 });
