@@ -5,6 +5,27 @@ const DB_NAME = 'PetCatalogDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'pets';
 
+// Перевіряє, чи є адреса зображення безпечною (лише http://, https:// або локальний шлях assets/img/)
+function isSafeImageUrl(url) {
+  const value = (url || '').trim();
+  if (!value) return false;
+
+  // Блокуємо protocol-relative адреси (наприклад, //host/img.jpg)
+  if (value.startsWith('//')) return false;
+
+  // Дозволяємо локальні відносні шляхи лише всередині assets/img/ без виходу вгору (..)
+  if (/^assets\/img\/[a-zA-Z0-9._/-]+$/.test(value) && !value.includes('..')) {
+    return true;
+  }
+
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 // Відкриває базу IndexedDB та створює об'єктне сховище з keyPath 'id' під час оновлення схеми
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -337,14 +358,17 @@ Vue.createApp({
     },
 
     async addPet() {
-    const fallbackPhoto = this.newPet.species === 'Морські свинки'
-      ? 'assets/img/guinea-pig.jpg'
-      : 'assets/img/cat.jpg';
+      const fallbackPhoto = this.newPet.species === 'Морські свинки'
+        ? 'assets/img/guinea-pig.jpg'
+        : 'assets/img/cat.jpg';
 
-    const rawPhotoUrl = (this.newPet.photoUrl || '').trim();
-    const isValidPhotoUrl =
-      /^https?:\/\/.+/i.test(rawPhotoUrl) || /^assets\/img\/.+/.test(rawPhotoUrl);
-    const safePhotoUrl = isValidPhotoUrl ? rawPhotoUrl : fallbackPhoto;
+      const rawPhotoUrl = (this.newPet.photoUrl || '').trim();
+      if (rawPhotoUrl && !isSafeImageUrl(rawPhotoUrl)) {
+        this.storageError = 'Некоректна адреса фото: дозволено лише http://, https:// або локальний шлях assets/img/...';
+        return;
+      }
+
+      const safePhotoUrl = rawPhotoUrl || fallbackPhoto;
 
     const newEntry = {
       id: this.nextId++,
